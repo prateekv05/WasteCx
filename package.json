@@ -13,7 +13,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:analytics-role": "node scripts/create-analytics-role.ts",
-    "db:seed": "node scripts/not-yet.mjs db:seed 03",
+    "db:seed": "node scripts/db-seed.ts",
+    "db:reset-demo": "node scripts/db-reset-demo.ts",
+    "test:db": "vitest run --config vitest.db.config.ts",
     "kb:ingest": "node scripts/not-yet.mjs kb:ingest 06",
     "eval": "node scripts/not-yet.mjs eval 09"
   },

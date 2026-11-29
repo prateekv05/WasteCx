@@ -18,7 +18,7 @@ UUID primary keys unless noted. `created_at timestamptz` on all tables. Dates ar
 ## Customer service
 | Table | Key columns |
 |---|---|
-| conversations | account_id, status (open, resolved, escalated, abandoned), reason_category, resolved_confirmed bool null |
+| conversations | account_id, status (open, resolved, escalated, abandoned), reason_category, resolved_confirmed bool null, synthetic bool (seeded dashboard history) |
 | messages | conversation_id, role, content, citations jsonb |
 | tool_calls | message_id, model_run_id, name, input jsonb, status, output_summary jsonb, latency_ms |
 | pending_actions | conversation_id, account_id, kind (missed_pickup, return_trip, container, bulk_pickup), payload jsonb, expires_at, executed_at, result_ticket_id null |

@@ -298,6 +298,8 @@ export const conversations = pgTable(
     status: conversationStatus("status").notNull().default("open"),
     reasonCategory: text("reason_category"),
     resolvedConfirmed: boolean("resolved_confirmed"),
+    // D024: seeded dashboard history, labelled as synthetic wherever it is shown.
+    synthetic: boolean("synthetic").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [index("conversations_account_idx").on(t.accountId)],

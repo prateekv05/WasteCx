@@ -1,8 +1,8 @@
 import { neon, Pool } from "@neondatabase/serverless";
 import { drizzle as drizzleHttp, type NeonHttpDatabase } from "drizzle-orm/neon-http";
 import { drizzle as drizzleWs, type NeonDatabase } from "drizzle-orm/neon-serverless";
-import { parseDatabaseEnv } from "@/lib/env";
-import * as schema from "./schema";
+import { parseDatabaseEnv } from "../lib/env.ts";
+import * as schema from "./schema.ts";
 
 /**
  * Two Neon drivers (docs/ARCHITECTURE.md):

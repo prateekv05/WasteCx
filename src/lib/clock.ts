@@ -1,5 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import { parseClockEnv } from "./env";
+import { parseClockEnv } from "./env.ts";
 
 /**
  * Two clocks (docs/DECISIONS.md D003):
