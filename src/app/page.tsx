@@ -1,3 +1,5 @@
+import { PersonaPicker } from "@/components/persona-picker";
+
 const principles = [
   {
     title: "Facts come from tools",
@@ -17,12 +19,6 @@ const principles = [
   },
 ];
 
-const roles = [
-  { name: "Customer", body: "Ask about pickups, report a miss, book bulk items, understand a bill." },
-  { name: "Service rep", body: "Work the escalation queue with transcript, tool evidence and AI summary." },
-  { name: "CX manager", body: "See resolution, quality, safety and cost by district." },
-];
-
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-12 px-4 py-12 sm:py-16">
@@ -37,6 +33,8 @@ export default function Home() {
         </p>
       </header>
 
+      <PersonaPicker />
+
       <section aria-labelledby="principles" className="flex flex-col gap-4">
         <h2 id="principles" className="text-xl font-semibold">
           How it stays safe
@@ -49,24 +47,6 @@ export default function Home() {
             </li>
           ))}
         </ul>
-      </section>
-
-      <section aria-labelledby="roles" className="flex flex-col gap-4">
-        <h2 id="roles" className="text-xl font-semibold">
-          Demo roles
-        </h2>
-        <ul className="flex flex-col gap-3">
-          {roles.map((r) => (
-            <li key={r.name} className="flex flex-col gap-1 sm:flex-row sm:gap-4">
-              <span className="font-medium sm:w-32 sm:shrink-0">{r.name}</span>
-              <span className="text-muted-foreground">{r.body}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="text-sm text-muted-foreground">
-          The one-click persona picker arrives with the demo session. It is not real
-          authentication, and demo data resets to a fixed date: Wednesday, December 2, 2026.
-        </p>
       </section>
     </main>
   );
