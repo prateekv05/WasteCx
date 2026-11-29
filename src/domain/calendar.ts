@@ -20,21 +20,25 @@ export function isoWeekday(date: string): number {
   return parse(date).getUTCDay() || 7;
 }
 
-/**
- * docs/BUSINESS_RULES.md "Holiday shift": a Monday-Friday holiday moves that weekday and the
- * rest of the week one day later; a Saturday pickup moves to the next Monday.
- */
-export function shiftForHolidays(date: string, holidays: readonly string[]): string {
+/** The holiday that moves a pickup scheduled on `date`, if any. */
+export function shiftingHoliday(date: string, holidays: readonly string[]): string | undefined {
   const weekday = isoWeekday(date);
   const monday = addDays(date, 1 - weekday);
-  const shifted = holidays.some((h) => {
+  return holidays.find((h) => {
     const holidayWeekday = isoWeekday(h);
     return (
       holidayWeekday <= 5 && addDays(h, 1 - holidayWeekday) === monday && holidayWeekday <= weekday
     );
   });
-  if (!shifted) return date;
-  return addDays(date, weekday === 6 ? 2 : 1);
+}
+
+/**
+ * docs/BUSINESS_RULES.md "Holiday shift": a Monday-Friday holiday moves that weekday and the
+ * rest of the week one day later; a Saturday pickup moves to the next Monday.
+ */
+export function shiftForHolidays(date: string, holidays: readonly string[]): string {
+  if (shiftingHoliday(date, holidays) === undefined) return date;
+  return addDays(date, isoWeekday(date) === 6 ? 2 : 1);
 }
 
 /** docs/BUSINESS_RULES.md: Monday to Friday, excluding district holidays. */

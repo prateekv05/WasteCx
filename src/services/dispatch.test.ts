@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  alertFor,
   createDispatchPort,
   dispatchPortFromEnv,
   type DispatchSource,
@@ -161,5 +162,20 @@ describe("dispatch port", () => {
     expect(await port.readStops("account-1", RANGE)).toEqual({ status: "unavailable" });
     expect(await port.readAlerts(ALERTS)).toEqual({ status: "unavailable" });
     expect(console.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("alertFor", () => {
+  const moved = { ...STOP, status: "delayed" as const, serviceDate: "2026-12-02", newDate: "2026-12-03" };
+  const alert = { routeCode: "N-03", startsOn: "2026-12-02", endsOn: "2026-12-03", message: "Ice" };
+
+  it.each([
+    ["the stop's route", alert, "Ice"],
+    ["the whole district", { ...alert, routeCode: null }, "Ice"],
+    ["another route", { ...alert, routeCode: "N-04" }, null],
+    ["earlier days only", { ...alert, startsOn: "2026-11-30", endsOn: "2026-12-01" }, null],
+    ["later days only", { ...alert, startsOn: "2026-12-04", endsOn: "2026-12-05" }, null],
+  ])("matches an alert for %s", (_name, candidate, expected) => {
+    expect(alertFor([candidate], moved)).toBe(expected);
   });
 });

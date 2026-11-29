@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { nextPickups, upcomingPickups, type StopFact, type StopStatus } from "./schedule";
+import {
+  defaultStatusDate,
+  nextPickups,
+  stopsOnDay,
+  upcomingPickups,
+  type StopFact,
+  type StopStatus,
+} from "./schedule";
 
 const holidays = ["2026-11-26", "2026-12-25"]; // Thanksgiving (Thu), Christmas (Fri)
 
@@ -96,4 +103,82 @@ it("lists one pickup when a shifted Saturday lands on a Monday pickup", () => {
       days: 0,
     }),
   ).toEqual([{ kind: "trash", date: "2026-12-28", scheduledDate: "2026-12-28", movedBy: null }]);
+});
+
+describe("defaultStatusDate", () => {
+  const today = "2026-12-02"; // Wednesday
+
+  it.each([
+    ["today when it is a pickup day", [3], [], "2026-12-02"],
+    ["today when today's stop was delayed away", [3], [stop("2026-12-02", "delayed", { newDate: "2026-12-03" })], "2026-12-02"],
+    ["today when a delayed stop lands today", [2], [stop("2026-12-01", "delayed", { newDate: "2026-12-02" })], "2026-12-02"],
+    ["the most recent past stop", [2], [stop("2026-11-24", "completed"), stop("2026-12-01", "missed")], "2026-12-01"],
+    ["the day a past stop was moved to", [5], [stop("2026-11-27", "delayed", { newDate: "2026-11-30" })], "2026-11-30"],
+    ["a past stop still moving ahead", [2], [stop("2026-12-01", "delayed", { newDate: "2026-12-03" })], "2026-12-01"],
+    ["today when there is no history", [2], [], "2026-12-02"],
+  ])("picks %s", (_name, weekdays, stops, expected) => {
+    expect(defaultStatusDate({ services: trash(...weekdays), holidays, stops, today })).toBe(expected);
+  });
+});
+
+describe("stopsOnDay", () => {
+  const today = "2026-12-02";
+  const both = [
+    { kind: "trash" as const, weekdays: [3] },
+    { kind: "recycling" as const, weekdays: [3] },
+  ];
+
+  it("returns the recorded stop for the day", () => {
+    const missed = stop("2026-12-02", "missed");
+    expect(
+      stopsOnDay({ services: trash(3), holidays, stops: [missed], date: today, today }),
+    ).toEqual([{ kind: "trash", serviceDate: today, recorded: missed, facts: missed }]);
+  });
+
+  it.each([
+    ["its original date", "2026-12-02"],
+    ["its new date", "2026-12-03"],
+  ])("finds a moved stop by %s, once", (_name, date) => {
+    const delayed = stop("2026-12-02", "delayed", { newDate: "2026-12-03" });
+    expect(
+      stopsOnDay({ services: trash(3), holidays, stops: [delayed], date, today }),
+    ).toEqual([{ kind: "trash", serviceDate: "2026-12-02", recorded: delayed, facts: delayed }]);
+  });
+
+  it("assumes a future pickup with no row is pending", () => {
+    expect(
+      stopsOnDay({ services: trash(3), holidays, stops: [], date: "2026-12-09", today }),
+    ).toEqual([
+      {
+        kind: "trash",
+        serviceDate: "2026-12-09",
+        recorded: null,
+        facts: stop("2026-12-09", "pending"),
+      },
+    ]);
+  });
+
+  it.each([
+    ["today", "2026-12-02"],
+    ["a past day", "2026-11-18"],
+  ])("knows nothing about %s with no row", (_name, date) => {
+    expect(stopsOnDay({ services: trash(3), holidays, stops: [], date, today })).toEqual([
+      { kind: "trash", serviceDate: date, recorded: null, facts: null },
+    ]);
+  });
+
+  it("reports a service with no row beside one that has a row", () => {
+    const done = stop("2026-12-02", "completed");
+    const day = stopsOnDay({ services: both, holidays, stops: [done], date: today, today });
+    expect(day.map((s) => [s.kind, s.recorded?.status ?? null])).toEqual([
+      ["recycling", null],
+      ["trash", "completed"],
+    ]);
+  });
+
+  it("is empty when nothing is scheduled or recorded", () => {
+    expect(
+      stopsOnDay({ services: trash(3), holidays, stops: [], date: "2026-12-04", today }),
+    ).toEqual([]);
+  });
 });

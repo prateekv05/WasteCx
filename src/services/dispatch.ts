@@ -57,6 +57,18 @@ async function withTimeout<T>(read: () => Promise<T>, ms: number): Promise<T> {
   }
 }
 
+/** The message of the first alert covering a stop's route and dates. */
+export function alertFor(alerts: readonly DispatchAlert[], stop: StopRecord): string | null {
+  const until = stop.newDate ?? stop.serviceDate;
+  const alert = alerts.find(
+    (a) =>
+      (a.routeCode === null || a.routeCode === stop.routeCode) &&
+      a.startsOn <= until &&
+      a.endsOn >= stop.serviceDate,
+  );
+  return alert?.message ?? null;
+}
+
 export function createDispatchPort(
   source: DispatchSource,
   options: { fail?: boolean; timeoutMs?: number; backoffMs?: readonly number[] } = {},

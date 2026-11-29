@@ -5,6 +5,7 @@ import {
   isoWeekday,
   nextBusinessDay,
   shiftForHolidays,
+  shiftingHoliday,
 } from "./calendar";
 
 const thanksgiving = ["2026-11-26"]; // Thursday
@@ -63,5 +64,19 @@ describe("business days", () => {
     ["over Thanksgiving", "2026-11-25", "2026-11-27"],
   ])("nextBusinessDay: %s", (_name, after, expected) => {
     expect(nextBusinessDay(after, holidays)).toBe(expected);
+  });
+});
+
+describe("shiftingHoliday", () => {
+  const holidays = ["2026-11-26", "2026-12-25"];
+
+  it.each([
+    ["the holiday itself", "2026-11-26", "2026-11-26"],
+    ["later in the same week", "2026-11-28", "2026-11-26"],
+    ["Christmas Friday", "2026-12-25", "2026-12-25"],
+    ["earlier in the week", "2026-11-25", undefined],
+    ["the week after", "2026-12-03", undefined],
+  ])("names the holiday behind a shift: %s", (_name, date, expected) => {
+    expect(shiftingHoliday(date, holidays)).toBe(expected);
   });
 });
