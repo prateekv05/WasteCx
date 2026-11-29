@@ -1,6 +1,8 @@
 /** What every service receives and returns. Account scope always comes from the session. */
-import { sql } from "drizzle-orm";
-import { withTransaction, type Tx } from "../db/client.ts";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { getDb, withTransaction, type Tx } from "../db/client.ts";
+import { conversations } from "../db/schema.ts";
 import type { DecisionCode } from "../domain/collection-status.ts";
 import type { Clock } from "../lib/clock.ts";
 import type { CustomerSession, Session } from "../lib/session.ts";
@@ -59,4 +61,23 @@ export function withAccountLock<T>(
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${accountId}, 0))`);
     return fn(tx);
   }, deps.databaseUrl);
+}
+
+/** Anything else cannot be a row ID, and Postgres would reject it with an error. */
+export const isId = (value: string): boolean => z.guid().safeParse(value).success;
+
+export const NOT_FOUND: Refusal = { status: "refused", reason: "not_found" };
+
+/** Conversation IDs come from the server, and are still checked against the account. */
+export async function ownsConversation(
+  deps: ServiceDeps,
+  accountId: string,
+  conversationId: string,
+): Promise<boolean> {
+  if (!isId(conversationId)) return false;
+  const rows = await getDb(deps.databaseUrl)
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(and(eq(conversations.id, conversationId), eq(conversations.accountId, accountId)));
+  return rows.length === 1;
 }
