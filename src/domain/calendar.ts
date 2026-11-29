@@ -36,3 +36,15 @@ export function shiftForHolidays(date: string, holidays: readonly string[]): str
   if (!shifted) return date;
   return addDays(date, weekday === 6 ? 2 : 1);
 }
+
+/** docs/BUSINESS_RULES.md: Monday to Friday, excluding district holidays. */
+export function isBusinessDay(date: string, holidays: readonly string[]): boolean {
+  return isoWeekday(date) <= 5 && !holidays.includes(date);
+}
+
+/** The first business day strictly after `after`. */
+export function nextBusinessDay(after: string, holidays: readonly string[]): string {
+  let date = addDays(after, 1);
+  while (!isBusinessDay(date, holidays)) date = addDays(date, 1);
+  return date;
+}

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { addDays, isoWeekday, shiftForHolidays } from "./calendar";
+import {
+  addDays,
+  isBusinessDay,
+  isoWeekday,
+  nextBusinessDay,
+  shiftForHolidays,
+} from "./calendar";
 
 const thanksgiving = ["2026-11-26"]; // Thursday
 const christmas = ["2026-12-25"]; // Friday
@@ -35,5 +41,27 @@ describe("shiftForHolidays", () => {
     ["no holidays", "2026-12-25", [], "2026-12-25"],
   ])("%s", (_name, date, holidays, expected) => {
     expect(shiftForHolidays(date, holidays)).toBe(expected);
+  });
+});
+
+describe("business days", () => {
+  const holidays = ["2026-11-26", "2026-12-25"];
+
+  it.each([
+    ["a normal weekday", "2026-12-24", true],
+    ["a weekday holiday", "2026-12-25", false],
+    ["Saturday", "2026-12-26", false],
+    ["Sunday", "2026-12-27", false],
+  ])("isBusinessDay: %s", (_name, date, expected) => {
+    expect(isBusinessDay(date, holidays)).toBe(expected);
+  });
+
+  it.each([
+    ["the following weekday", "2026-12-02", "2026-12-03"],
+    ["over a holiday and a weekend", "2026-12-24", "2026-12-28"],
+    ["from a Saturday", "2026-12-05", "2026-12-07"],
+    ["over Thanksgiving", "2026-11-25", "2026-11-27"],
+  ])("nextBusinessDay: %s", (_name, after, expected) => {
+    expect(nextBusinessDay(after, holidays)).toBe(expected);
   });
 });
