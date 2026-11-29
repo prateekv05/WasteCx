@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseClockEnv, parseServerEnv } from "./env";
+import { parseClockEnv, parseDatabaseEnv, parseServerEnv } from "./env";
 
 const valid = {
   DATABASE_URL: "postgres://user:pw@localhost:5432/wastecx",
@@ -63,5 +63,15 @@ describe("parseClockEnv", () => {
 
   it("does not require secrets", () => {
     expect(parseClockEnv({})).toEqual({ DEMO_NOW: undefined });
+  });
+});
+
+describe("parseDatabaseEnv", () => {
+  it("needs only DATABASE_URL, so scripts run without API keys", () => {
+    expect(parseDatabaseEnv({ DATABASE_URL: valid.DATABASE_URL }).DATABASE_URL).toBe(valid.DATABASE_URL);
+  });
+
+  it("names the missing key without printing values", () => {
+    expect(() => parseDatabaseEnv({ DATABASE_URL: "" })).toThrow("DATABASE_URL");
   });
 });

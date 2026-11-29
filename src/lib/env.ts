@@ -13,6 +13,9 @@ const demoNow = z.iso.datetime({ offset: true }).optional();
 
 const clockSchema = z.object({ DEMO_NOW: demoNow });
 
+/** Scripts (migrate, seed, role setup) need the database URL but no API keys. */
+const databaseSchema = z.object({ DATABASE_URL: z.url() });
+
 const serverSchema = z.object({
   DATABASE_URL: z.url(),
   EVAL_DATABASE_URL: z.url().optional(),
@@ -34,6 +37,7 @@ const serverSchema = z.object({
 
 export type ServerEnv = z.infer<typeof serverSchema>;
 export type ClockEnv = z.infer<typeof clockSchema>;
+export type DatabaseEnv = z.infer<typeof databaseSchema>;
 
 type Source = Record<string, string | undefined>;
 
@@ -59,6 +63,10 @@ export function parseServerEnv(source: Source): ServerEnv {
 
 export function parseClockEnv(source: Source): ClockEnv {
   return parse(clockSchema, source);
+}
+
+export function parseDatabaseEnv(source: Source): DatabaseEnv {
+  return parse(databaseSchema, source);
 }
 
 let cachedServerEnv: ServerEnv | undefined;
