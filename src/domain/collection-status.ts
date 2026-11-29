@@ -52,13 +52,15 @@ function decision(code: DecisionCode, rest: Partial<CollectionDecision> = {}): C
 
 const required = (reason: ReasonCode): Escalation => ({ mode: "required", reason });
 const IF_DISPUTED: Escalation = { mode: "if_disputed", reason: "collection_dispute" };
+/** Whenever the status cannot be confirmed, a person has to look. */
+export const DATA_UNAVAILABLE: Escalation = required("data_unavailable");
 
 export function decideCollectionStatus(input: CollectionInput): CollectionDecision {
   const { accountStatus, stop, now, district, holidays } = input;
   if (accountStatus === "suspended") {
     return decision("account_suspended", { escalation: required("account_suspended") });
   }
-  const unavailable = decision("status_unavailable", { escalation: required("data_unavailable") });
+  const unavailable = decision("status_unavailable", { escalation: DATA_UNAVAILABLE });
   if (!stop) return unavailable;
 
   const serviceDay = stop.newDate ?? stop.serviceDate;
