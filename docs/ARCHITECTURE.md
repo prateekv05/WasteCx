@@ -26,13 +26,18 @@ Next.js on Vercel
 
 ## Boundaries
 - `domain/`: pure functions (schedule, holiday shift, eligibility, quotes).
-- `services/`: only place that queries the database; every function takes `Session`.
-- `agent/`: wraps services as tools; no SQL.
-- Simulated systems are tables behind interfaces `DispatchPort`, `BillingPort`, `CrmPort`, so real APIs could replace them.
+- `services/`: with `db/` (schema, seed, reset), the only code that queries the database. Every function takes a
+  `Session`, except the one lookup that turns cookie claims into a session.
+- `agent/`: wraps services as tools; no SQL. `createTools` closes over the session, so tool input never names
+  an account.
+- Confirmation: `confirmAction` in `services/actions.ts` turns a pending action into one ticket. The endpoint
+  that calls it arrives with the chat UI.
+- Simulated systems sit behind ports so real APIs could replace them. `DispatchPort` is built; `BillingPort`
+  and `CrmPort` are added when needed, and account reads are plain services until then.
 
 ## Failure handling
-Timeouts of 5 s per simulated system, 2 retries with backoff for reads only. On failure the tool returns
-`{status:"unavailable"}` and the agent escalates. `DISPATCH_FAIL=1` forces failure for demos and tests.
+Timeouts of 5 s per attempt on a simulated system, 2 retries with backoff (200 ms, 400 ms) for reads only. On
+failure the tool returns `{status:"unavailable"}` and the agent escalates. `DISPATCH_FAIL=1` forces failure for demos and tests.
 If the model API fails, show a plain fallback with a "contact a person" button that works without the model.
 
 ## Models
@@ -44,4 +49,6 @@ Chat is request/response. Evals and analytics run outside Vercel. A daily Vercel
 protected by `CRON_SECRET`. Use the Neon serverless WebSocket driver where transactions are needed.
 
 ## Demo authentication
-Persona picker sets a signed, httpOnly, secure cookie (`jose`). This is not real authentication; say so in the UI.
+Persona picker sets a signed, httpOnly, `sameSite=lax` cookie (`jose`, HS256, 8 hours), `secure` in production.
+It holds the role and account number; the account ID is looked up on each request, for allow-listed personas
+only. Each role page checks the session itself. This is not real authentication; say so in the UI.

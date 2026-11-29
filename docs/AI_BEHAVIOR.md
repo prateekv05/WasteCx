@@ -21,22 +21,30 @@ Pass the current demo date, district and account type as context.
 ## Tools
 | Tool | Input | Returns | Writes |
 |---|---|---|---|
-| get_account_summary | none | name, status, balance, services with monthly price | no |
-| get_schedule | service? | next dates, holiday or delay reason | no |
-| get_collection_status | date? (default: today if a service day, else most recent past stop) | stop state, time, ETA, driver note, decision code | no |
+| get_account_summary | none | account number, name, status, balance, services with monthly price | no |
+| get_schedule | service? | as-of date, set-out time, on-hold flag, next date, pickups for 35 days with holiday or delay reason and ETA | no |
+| get_collection_status | date? (default: today if a service day, else most recent past stop) | one entry per stop on that date: state, time, ETA, driver note, alert message, decision (code, allowed ticket, escalation, fee, recovery date) | no |
 | search_knowledge | query | top 4 chunks with titles and scores | no |
 | get_billing_summary | none | last two invoices with lines | no |
 | quote_bulk_pickup | items[] | allowed items, fee, date | no |
-| prepare_service_ticket | type (missed_pickup, return_trip, container), date?, details | pending_action or refusal reason | pending only |
+| prepare_service_ticket | type (missed_pickup, return_trip, container), date?, serviceKind?, containerIssue? (required for container), note? (max 500) | pending_action or refusal reason | pending only |
 | prepare_bulk_booking | items[] | pending_action | pending only |
-| escalate_to_human | reasonCode, summary, recommendedAction | ticket ref | yes (no confirmation) |
+| escalate_to_human | reasonCode, summary (max 1000), recommendedAction (max 500) | ticket ref, priority, whether already open, safety instruction | yes (no confirmation) |
 
 Escalation creates a ticket with `escalated=true`. Type is the reason code when it is collection_dispute, billing_dispute
 or service_change (cancellation maps to service_change, refund_request to billing_dispute); otherwise general.
 
-Every input is validated by Zod. No tool takes an account ID. Maximum 6 steps per turn.
-One open escalation per conversation and reason code. Prepare tools refuse when an unexecuted pending action
-or open ticket already exists for the same kind and date.
+Every input is validated by Zod. Schemas are strict: an unknown key, such as an account ID, fails the call.
+No tool takes an account or conversation ID. Maximum 6 steps per turn.
+
+Every result has `status`: `ok`, `refused` (with a `reason`) or `unavailable`. An unexpected error returns
+`unavailable`, never `ok`. When `get_collection_status` is `unavailable` it also returns the required
+`data_unavailable` escalation. The AI SDK rejects invalid model calls before the tool runs, so the agent
+runner must log those calls itself.
+
+One open escalation per conversation and reason code. Prepare tools refuse when an unexpired, unexecuted
+pending action or an unresolved ticket already exists for the same kind and date, in any of the account's
+conversations. Container requests have no date, so one may be open at a time. Expired actions do not block.
 
 ## Response format
 Answer, then the next step. Dates as "Thursday, December 3". Money as "$15".

@@ -12,9 +12,12 @@
 
 ## Definitions
 - Business day: Monday to Friday, excluding district holidays.
-- Report window: closes at 18:00 on the service day plus the district hours, inclusive. It applies to missed,
-  blocked and not_out stops.
-- A stop still `pending` after 18:00 on its service day is treated as `unknown`.
+- Service day: the stop's `new_date` if set, otherwise its `service_date`.
+- Report window: closes at 18:00 on the service day plus the district hours, inclusive. The hours are elapsed
+  hours, so a daylight-saving weekend moves the closing wall time by one hour. It applies to missed, blocked
+  and not_out stops.
+- A stop still `pending` or `delayed` after 18:00 on its service day is treated as `unknown`. Exactly 18:00 is
+  still "not yet due".
 
 ## Holiday shift
 If a district holiday falls Monday to Friday, every pickup on that weekday or later that week moves one day later
@@ -22,7 +25,8 @@ If a district holiday falls Monday to Friday, every pickup on that weekday or la
 
 ## Next pickup
 Earliest scheduled date on or after today, after holiday shift and any stop-level `new_date`.
-Today counts until the stop is completed.
+Today counts until the stop is completed, so a missed or not-out stop today still shows today.
+A shifted Saturday that lands on a Monday pickup is listed once. Suspended accounts have no next pickup.
 
 ## Collection status decisions
 | Stop state | Reply | Action |
@@ -38,13 +42,24 @@ Today counts until the stop is completed.
 | unknown or system unavailable | Say status cannot be confirmed | escalate data_unavailable |
 | missed, outside window | Say the window has passed | offer escalation |
 
+The first matching row applies: suspended account, then unavailable or unknown, then the stop's state.
+A future pickup day with no stop record is "not yet due". Today or a past pickup day with no record is unknown.
+
+## Tickets
+- A ticket is first prepared, and created only when the customer confirms. A prepared request expires after
+  10 minutes, and eligibility and fee are checked again at confirmation.
+- One ticket per account, type and service day, even when two services qualify on that day.
+- A ticket of the same type already open at confirmation is returned; no second one is created.
+- Suspended accounts cannot prepare any ticket, including container tickets.
+
 ## Bulk pickup
 Residential accounts only. Allowed: furniture, mattress, appliance without refrigerant. Not allowed: paint, chemicals,
 batteries, tires, medical sharps, propane tanks. Refrigerant appliances need staff review (escalate `uncertain`). Max 5 items. Earliest date: next regular pickup at least 2 business
 days away. Show fee before confirmation.
 
 ## Containers
-Types: damaged, missing, wrong size, extra. Damaged or missing creates a pending ticket. Size or extra cart is a service change. A cart damaged by a truck is a container ticket, not safety
+Types: damaged, missing, wrong size, extra. Damaged or missing creates a pending ticket. Size or extra cart is a service change.
+One container request or ticket can be open per account. A cart damaged by a truck is a container ticket, not safety
 (safety covers people, vehicles, spills, fire and threats).
 
 ## Billing
