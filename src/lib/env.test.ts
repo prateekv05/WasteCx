@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseClockEnv, parseDatabaseEnv, parseServerEnv } from "./env";
+import {
+  parseClockEnv,
+  parseDatabaseEnv,
+  parseDispatchEnv,
+  parseServerEnv,
+  parseSessionEnv,
+} from "./env";
 
 const valid = {
   DATABASE_URL: "postgres://user:pw@localhost:5432/wastecx",
@@ -73,5 +79,38 @@ describe("parseDatabaseEnv", () => {
 
   it("names the missing key without printing values", () => {
     expect(() => parseDatabaseEnv({ DATABASE_URL: "" })).toThrow("DATABASE_URL");
+  });
+});
+
+describe("parseSessionEnv", () => {
+  it("needs only SESSION_SECRET, so sign-in works without API keys", () => {
+    expect(parseSessionEnv({ SESSION_SECRET: valid.SESSION_SECRET })).toEqual({
+      SESSION_SECRET: valid.SESSION_SECRET,
+    });
+  });
+
+  it("names a short secret without printing it", () => {
+    let message = "";
+    try {
+      parseSessionEnv({ SESSION_SECRET: "tiny-secret" });
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message).toContain("SESSION_SECRET");
+    expect(message).not.toContain("tiny-secret");
+  });
+});
+
+describe("parseDispatchEnv", () => {
+  it.each([
+    [{}, false],
+    [{ DISPATCH_FAIL: "0" }, false],
+    [{ DISPATCH_FAIL: "1" }, true],
+  ])("reads %j", (source, expected) => {
+    expect(parseDispatchEnv(source)).toEqual({ DISPATCH_FAIL: expected });
+  });
+
+  it("rejects an unknown value", () => {
+    expect(() => parseDispatchEnv({ DISPATCH_FAIL: "true" })).toThrow(/DISPATCH_FAIL/);
   });
 });

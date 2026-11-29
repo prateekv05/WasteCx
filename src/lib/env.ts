@@ -16,6 +16,14 @@ const clockSchema = z.object({ DEMO_NOW: demoNow });
 /** Scripts (migrate, seed, role setup) need the database URL but no API keys. */
 const databaseSchema = z.object({ DATABASE_URL: z.url() });
 
+/** 32+ chars: HS256 signing key for the demo session cookie. */
+const sessionSecret = z.string().min(32);
+
+/** Sign-in needs no API keys. */
+const sessionSchema = z.object({ SESSION_SECRET: sessionSecret });
+
+const dispatchSchema = z.object({ DISPATCH_FAIL: flag });
+
 const serverSchema = z.object({
   DATABASE_URL: z.url(),
   EVAL_DATABASE_URL: z.url().optional(),
@@ -26,8 +34,7 @@ const serverSchema = z.object({
   ANTHROPIC_JUDGE_MODEL: z.string().min(1).default("claude-haiku-5-5"),
   OPENAI_API_KEY: z.string().min(1),
   OPENAI_EMBEDDING_MODEL: z.string().min(1).default("text-embedding-3-small"),
-  // 32+ chars: HS256 signing key for the demo session cookie.
-  SESSION_SECRET: z.string().min(32),
+  SESSION_SECRET: sessionSecret,
   CRON_SECRET: z.string().min(16).optional(),
   DEMO_NOW: demoNow,
   DAILY_MESSAGE_CAP: z.coerce.number().int().positive().default(200),
@@ -38,6 +45,8 @@ const serverSchema = z.object({
 export type ServerEnv = z.infer<typeof serverSchema>;
 export type ClockEnv = z.infer<typeof clockSchema>;
 export type DatabaseEnv = z.infer<typeof databaseSchema>;
+export type SessionEnv = z.infer<typeof sessionSchema>;
+export type DispatchEnv = z.infer<typeof dispatchSchema>;
 
 type Source = Record<string, string | undefined>;
 
@@ -67,6 +76,14 @@ export function parseClockEnv(source: Source): ClockEnv {
 
 export function parseDatabaseEnv(source: Source): DatabaseEnv {
   return parse(databaseSchema, source);
+}
+
+export function parseSessionEnv(source: Source): SessionEnv {
+  return parse(sessionSchema, source);
+}
+
+export function parseDispatchEnv(source: Source): DispatchEnv {
+  return parse(dispatchSchema, source);
 }
 
 let cachedServerEnv: ServerEnv | undefined;
