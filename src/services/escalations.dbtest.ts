@@ -84,6 +84,33 @@ describe("escalate", () => {
     expect(await addedTickets()).toBe(1);
   });
 
+  it("adds new details from a repeat request to the open ticket, once", async () => {
+    const { send } = await signIn("GD-1001");
+    const fire = { reasonCode: "safety", summary: "Fire in my cart." } as const;
+    const hurt = { ...fire, summary: "Someone is hurt now." };
+    const first = data(await send(fire));
+
+    const repeats = await Promise.all([send(hurt), send(hurt), send(fire)]);
+    data(await send(hurt));
+
+    for (const repeat of repeats.map(data)) {
+      expect(repeat).toMatchObject({ ticketRef: first.ticketRef, alreadyOpen: true });
+    }
+    expect(
+      await sql`select e.actor_role, e.kind, e.note from ticket_events e
+        join tickets t on t.id = e.ticket_id where t.ref = ${first.ticketRef}
+        order by e.created_at`,
+    ).toEqual([
+      { actor_role: "agent", kind: "escalated", note: null },
+      {
+        actor_role: "agent",
+        kind: "escalation_update",
+        note: "Someone is hurt now.\nRecommended action: Call back.",
+      },
+    ]);
+    expect(await addedTickets()).toBe(1);
+  });
+
   it("opens a second ticket for a second reason", async () => {
     const { send } = await signIn("GD-1001");
     const first = data(await send());

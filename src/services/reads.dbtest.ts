@@ -112,6 +112,16 @@ describe("getCollectionStatus at the demo moment", () => {
     });
   });
 
+  it("says a suspended account is on hold even on a day with no stop", async () => {
+    const result = await status("GD-1007", { date: "2026-12-02" });
+    expect(result.noPickup).toBe(false);
+    expect(result.stops.map((s) => s.decision.code)).toEqual(["account_suspended"]);
+    expect(result.stops[0]!.decision.escalation).toEqual({
+      mode: "required",
+      reason: "account_suspended",
+    });
+  });
+
   it("finds a moved stop by its new date", async () => {
     const result = await status("GD-1008", { date: "2026-12-03" });
     expect(result.stops).toHaveLength(1);

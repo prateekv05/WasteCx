@@ -21,12 +21,16 @@ export type ToolContext = {
 };
 
 const INVALID = { status: "refused", reason: "invalid_input" } as const;
+const UNAVAILABLE = { status: "unavailable" } as const;
+/** The rules decide what an unknown pickup status requires, not the model. */
+const STATUS_UNAVAILABLE = { ...UNAVAILABLE, escalation: DATA_UNAVAILABLE };
 
 /** Every tool call passes through here; prompt 05 adds the tool-call log at this point. */
-function run<S extends z.ZodType, R>(
+function run<S extends z.ZodType, R, F = typeof UNAVAILABLE>(
   name: ToolName,
   schema: S,
   call: (input: z.output<S>) => Promise<R>,
+  failed: F = UNAVAILABLE as F,
 ) {
   return async (input: unknown) => {
     // The SDK validates model calls; this covers any other caller.
@@ -38,7 +42,7 @@ function run<S extends z.ZodType, R>(
       // Class only: error messages can carry queries, values or connection details.
       const kind = error instanceof Error ? error.constructor.name : "unknown";
       console.error("tool failed:", name, kind);
-      return { status: "unavailable" } as const;
+      return failed;
     }
   };
 }
@@ -64,13 +68,15 @@ export function createTools({ session, conversationId, deps }: ToolContext) {
         "What happened to a pickup on one date, and which action the rules allow. " +
         "Without a date: today if it is a pickup day, otherwise the most recent one.",
       inputSchema: schemas.get_collection_status,
-      execute: run("get_collection_status", schemas.get_collection_status, async (input) => {
-        const result = await getCollectionStatus(session, deps, input);
-        // The rules decide what an unknown status requires, not the model.
-        return result.status === "unavailable"
-          ? { ...result, escalation: DATA_UNAVAILABLE }
-          : result;
-      }),
+      execute: run(
+        "get_collection_status",
+        schemas.get_collection_status,
+        async (input) => {
+          const result = await getCollectionStatus(session, deps, input);
+          return result.status === "unavailable" ? STATUS_UNAVAILABLE : result;
+        },
+        STATUS_UNAVAILABLE,
+      ),
     }),
     prepare_service_ticket: tool({
       description:

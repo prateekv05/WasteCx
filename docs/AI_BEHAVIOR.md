@@ -45,6 +45,8 @@ runner must log those calls itself.
 One open escalation per conversation and reason code. Prepare tools refuse when an unexpired, unexecuted
 pending action or an unresolved ticket already exists for the same kind and date, in any of the account's
 conversations. Container requests have no date, so one may be open at a time. Expired actions do not block.
+A confirm that answers `changed` expires its request, so a new one can be prepared at once. A repeat
+escalation adds any new summary or action to the open ticket's history.
 
 ## Response format
 Answer, then the next step. Dates as "Thursday, December 3". Money as "$15".

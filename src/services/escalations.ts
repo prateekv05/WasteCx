@@ -1,5 +1,6 @@
 /** Hand-off to a person. No click needed: it changes nothing about the customer's service. */
 import { and, eq, ne } from "drizzle-orm";
+import type { Tx } from "../db/client.ts";
 import { auditLog, conversations, ticketEvents, tickets } from "../db/schema.ts";
 import {
   escalationPriority,
@@ -32,6 +33,19 @@ export type EscalationResult = {
   safetyInstruction: string | null;
 };
 
+/** A repeat request opens nothing new, but what it adds must reach staff. Each text is kept once. */
+async function addDetails(tx: Tx, ticketId: string, note: string) {
+  const [seen] = await tx
+    .select({ id: ticketEvents.id })
+    .from(ticketEvents)
+    .where(and(eq(ticketEvents.ticketId, ticketId), eq(ticketEvents.note, note)))
+    .limit(1);
+  if (seen) return;
+  await tx
+    .insert(ticketEvents)
+    .values({ ticketId, actorRole: "agent", kind: "escalation_update", note });
+}
+
 export async function escalate(
   session: Session,
   deps: ServiceDeps,
@@ -60,7 +74,13 @@ export async function escalate(
 
   return withAccountLock(deps, accountId, async (tx) => {
     const [open] = await tx
-      .select({ ref: tickets.ref, priority: tickets.priority })
+      .select({
+        id: tickets.id,
+        ref: tickets.ref,
+        priority: tickets.priority,
+        summary: tickets.aiSummary,
+        recommendedAction: tickets.recommendedAction,
+      })
       .from(tickets)
       .where(
         and(
@@ -71,7 +91,12 @@ export async function escalate(
           ne(tickets.status, "resolved"),
         ),
       );
-    if (open) return done(open.ref, open.priority, true);
+    if (open) {
+      if (summary !== open.summary || recommendedAction !== open.recommendedAction) {
+        await addDetails(tx, open.id, `${summary}\nRecommended action: ${recommendedAction}`);
+      }
+      return done(open.ref, open.priority, true);
+    }
 
     const priority = escalationPriority(reasonCode);
     const [ticket] = await tx

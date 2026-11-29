@@ -183,6 +183,25 @@ export async function prepareServiceTicket(
   });
 }
 
+/**
+ * What the customer confirmed, kept on the ticket itself: the pending action is deleted
+ * along with its conversation.
+ */
+function ticketSummary(kind: PrepareInput["type"], shown: PendingPayload): string {
+  const services = shown.serviceKinds.join(", ");
+  const what =
+    kind === "container"
+      ? `Container: ${shown.containerIssue}${services ? ` (${services})` : ""}.`
+      : `Services: ${services}.`;
+  return [
+    what,
+    shown.accessNotice && "Customer confirmed access is clear.",
+    shown.note && `Note: ${shown.note}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 type ConfirmResult = ServiceResult<{ ticketRef: string; alreadyExecuted: boolean }>;
 
 /** Scoped to the account, so another account's ID looks the same as a missing one. */
@@ -256,8 +275,14 @@ export async function confirmAction(
     const same =
       terms.date === shown.date &&
       terms.feeCents === shown.feeCents &&
-      shown.serviceKinds.every((s) => terms.serviceKinds.includes(s));
-    if (!same) return refused("changed");
+      shown.serviceKinds.every((s) => terms.serviceKinds.includes(s)) &&
+      // A cart reported blocked since then needs the access confirmation the customer never saw.
+      (terms.accessNotice === null || shown.accessNotice !== null);
+    if (!same) {
+      // Expire it, so the customer can ask again at once and see the current terms.
+      await tx.update(pendingActions).set({ expiresAt: now }).where(eq(pendingActions.id, actionId));
+      return refused("changed");
+    }
 
     const markExecuted = (resultTicketId: string) =>
       tx
@@ -279,7 +304,7 @@ export async function confirmAction(
         type: kind,
         serviceDate: shown.date,
         feeCents: shown.feeCents,
-        aiSummary: shown.note,
+        aiSummary: ticketSummary(kind, shown),
       })
       .returning({ id: tickets.id, ref: tickets.ref });
     await tx

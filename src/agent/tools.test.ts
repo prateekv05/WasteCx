@@ -127,7 +127,12 @@ describe("unexpected failures", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it.each(NAMES)("%s answers unavailable and logs no details", async (name) => {
-    expect(await call(name, VALID[name])).toEqual({ status: "unavailable" });
+    // An unreadable pickup status always needs a person.
+    const escalation =
+      name === "get_collection_status"
+        ? { escalation: { mode: "required", reason: "data_unavailable" } }
+        : {};
+    expect(await call(name, VALID[name])).toEqual({ status: "unavailable", ...escalation });
 
     expect(console.error).toHaveBeenCalledTimes(1);
     const logged = JSON.stringify(vi.mocked(console.error).mock.calls);

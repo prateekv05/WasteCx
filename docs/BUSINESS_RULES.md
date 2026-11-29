@@ -48,6 +48,9 @@ A future pickup day with no stop record is "not yet due". Today or a past pickup
 ## Tickets
 - A ticket is first prepared, and created only when the customer confirms. A prepared request expires after
   10 minutes, and eligibility and fee are checked again at confirmation.
+- If the date, fee or covered services changed, or access now has to be confirmed, nothing is created and the
+  request expires so the customer can ask again.
+- The ticket records what was confirmed: services or container problem, access confirmation and note.
 - One ticket per account, type and service day, even when two services qualify on that day.
 - A ticket of the same type already open at confirmation is returned; no second one is created.
 - Suspended accounts cannot prepare any ticket, including container tickets.

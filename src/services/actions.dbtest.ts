@@ -97,7 +97,7 @@ describe("prepare then confirm", () => {
       status: "open",
       priority: "normal",
       escalated: false,
-      ai_summary: "Still at the curb",
+      ai_summary: "Services: trash. Note: Still at the curb",
       fee_cents: null,
     });
     expect(await added()).toEqual({ pendingActions: 1, tickets: 1, ticketEvents: 1 });
@@ -150,6 +150,31 @@ describe("prepare then confirm", () => {
 
     expect(prepared.payload).toMatchObject({ date: null, containerIssue: "damaged" });
     expect(await ticket(ticketRef)).toMatchObject({ type: "container", day: null });
+  });
+});
+
+describe("what the ticket keeps", () => {
+  it.each<[string, string, PrepareInput, string]>([
+    [
+      "the container problem, cart and note",
+      "GD-1001",
+      { type: "container", containerIssue: "missing", serviceKind: "recycling", note: "Gone since Monday" },
+      "Container: missing (recycling). Note: Gone since Monday",
+    ],
+    ["a container problem alone", "GD-1001", { type: "container", containerIssue: "damaged" }, "Container: damaged."],
+    [
+      "the access confirmation",
+      "GD-1005",
+      { type: "missed_pickup" },
+      "Services: trash. Customer confirmed access is clear.",
+    ],
+  ])("records %s", async (_name, accountNo, input, summary) => {
+    const { prepare, confirm } = await signIn(accountNo);
+    const { pendingActionId } = data(await prepare(input));
+
+    const { ticketRef } = data(await confirm(pendingActionId));
+
+    expect((await ticket(ticketRef)).ai_summary).toBe(summary);
   });
 });
 
@@ -296,6 +321,33 @@ describe("expiry and drift", () => {
 
     expect(await confirm(pendingActionId)).toEqual({ status: "refused", reason: "changed" });
     expect((await added()).tickets).toBe(0);
+  });
+
+  it("lets the customer ask again after the terms changed", async () => {
+    const { prepare, confirm } = await signIn("GD-1002");
+    const first = data(await prepare({ type: "return_trip" }));
+    await sql`update pending_actions set payload = jsonb_set(payload, '{feeCents}', '900')
+      where id = ${first.pendingActionId}`;
+    await confirm(first.pendingActionId);
+
+    const again = data(await prepare({ type: "return_trip" }));
+
+    expect(again.pendingActionId).not.toBe(first.pendingActionId);
+    expect(again.payload.feeCents).toBe(1500);
+    expect(data(await confirm(again.pendingActionId)).alreadyExecuted).toBe(false);
+    expect((await added()).tickets).toBe(1);
+  });
+
+  it("asks again when access now has to be confirmed", async () => {
+    const { prepare, confirm } = await signIn("GD-1005");
+    const { pendingActionId } = data(await prepare(MISSED));
+    // As if the request was prepared before dispatch reported the cart as blocked.
+    await sql`update pending_actions set payload = jsonb_set(payload, '{accessNotice}', 'null')
+      where id = ${pendingActionId}`;
+
+    expect(await confirm(pendingActionId)).toEqual({ status: "refused", reason: "changed" });
+    expect((await added()).tickets).toBe(0);
+    expect(data(await prepare(MISSED)).payload.accessNotice).toBe(ACCESS_NOTICE);
   });
 
   it("writes nothing while dispatch is down", async () => {

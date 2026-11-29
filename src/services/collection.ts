@@ -80,6 +80,15 @@ export async function getCollectionStatus(
     data: { date, asOf: now.toISOString(), noPickup: stops.length === 0, stops },
   });
 
+  // Suspension is the first matching rule, so it is the answer even with no stop to describe.
+  const onHold = (date: string) =>
+    ok(
+      date,
+      services.map((s) =>
+        report({ kind: s.kind, serviceDate: date, recorded: null, facts: null }, []),
+      ),
+    );
+
   const range = input.date
     ? { from: addDays(input.date, -DAYS_BACK), to: input.date }
     : { from: addDays(today, -HISTORY_DAYS), to: today };
@@ -88,18 +97,13 @@ export async function getCollectionStatus(
   if (stops.status === "unavailable") {
     // Suspension is known without dispatch, and it decides the answer on its own.
     if (account.status !== "suspended") return { status: "unavailable" };
-    const date = input.date ?? today;
-    return ok(
-      date,
-      services.map((s) =>
-        report({ kind: s.kind, serviceDate: date, recorded: null, facts: null }, []),
-      ),
-    );
+    return onHold(input.date ?? today);
   }
 
   const rules = { services, holidays: holidayDates, stops: stops.data };
   const date = input.date ?? defaultStatusDate({ ...rules, today });
   const day = stopsOnDay({ ...rules, date, today });
+  if (account.status === "suspended" && day.length === 0) return onHold(date);
 
   // Alerts only add the explanation for a moved stop; the status stands without them.
   let alerts: DispatchAlert[] = [];
